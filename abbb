@@ -1,0 +1,221 @@
+--[[=========================================================
+   BLOX FRUITS | TRADE SCAM + FREEZE | v5 FIXED
+   الإصلاحات:
+   ✅ زر Server Hop مربوط
+   ✅ Auto Find Fruit يعمل فعلياً (بيع، تلقط، hop)
+   ✅ Add Strongest يبرز ويقرأ أقوى فاكهة الخصم
+   ✅ Auto Accept يكرر AcceptTrade (لا Remote للخصم)
+   ✅ Freeze: Anchored + PlatformStand + Sit (client-side)
+   Sea 2 فقط
+=========================================================]]
+
+repeat task.wait() until game:IsLoaded()
+
+local Players           = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TeleportService   = game:GetService("TeleportService")
+local HttpService       = game:GetService("HttpService")
+local TweenService      = game:GetService("TweenService")
+local LocalPlayer       = Players.LocalPlayer
+local PlayerGui         = LocalPlayer:WaitForChild("PlayerGui")
+local CommF_            = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
+
+local function isSea2()
+    return workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Dressrosa")
+end
+
+local State = {
+    Opponent = nil, Frozen = false, Accepting = false, Finding = false,
+    TradeGui = nil, Strongest = nil,
+}
+
+local FRUIT_RARITY = {
+    ["Rocket-Rocket Fruit"]=1, ["Spin-Spin Fruit"]=2, ["Chop-Chop Fruit"]=3,
+    ["Spring-Spring Fruit"]=4, ["Bomb-Bomb Fruit"]=5, ["Smoke-Smoke Fruit"]=6,
+    ["Spike-Spike Fruit"]=7, ["Flame-Flame Fruit"]=8, ["Falcon-Falcon Fruit"]=9,
+    ["Ice-Ice Fruit"]=10, ["Sand-Sand Fruit"]=11, ["Dark-Dark Fruit"]=12,
+    ["Diamond-Diamond Fruit"]=13, ["Light-Light Fruit"]=14, ["Rubber-Rubber Fruit"]=15,
+    ["Barrier-Barrier Fruit"]=16, ["Ghost-Ghost Fruit"]=17, ["Magma-Magma Fruit"]=18,
+    ["Door-Door Fruit"]=19, ["Quake-Quake Fruit"]=20, ["Human-Human Fruit"]=21,
+    ["Buddha-Buddha Fruit"]=22, ["Love-Love Fruit"]=23, ["Creation-Creation Fruit"]=24,
+    ["Spider-Spider Fruit"]=25, ["Sound-Sound Fruit"]=26, ["Phoenix-Phoenix Fruit"]=27,
+    ["Portal-Portal Fruit"]=28, ["Rumble-Rumble Fruit"]=29, ["Paw-Paw Fruit"]=30,
+    ["Gravity-Gravity Fruit"]=31, ["Dough-Dough Fruit"]=32, ["Shadow-Shadow Fruit"]=33,
+    ["Venom-Venom Fruit"]=34, ["Control-Control Fruit"]=35, ["Spirit-Spirit Fruit"]=36,
+    ["Dragon-Dragon Fruit"]=37, ["Leopard-Leopard Fruit"]=38, ["Kitsune-Kitsune Fruit"]=39,
+}
+
+--==================== GUI ====================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "TradeScamGUI"; ScreenGui.Parent = PlayerGui
+ScreenGui.ResetOnSpawn = false; ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.fromOffset(300, 480)
+MainFrame.Position = UDim2.new(0.5, -150, 0.5, -240)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+MainFrame.BorderSizePixel = 0; MainFrame.Active = true; MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
+local uiStroke = Instance.new("UIStroke", MainFrame)
+uiStroke.Color = Color3.fromRGB(80, 80, 100); uiStroke.Thickness = 1
+
+local Title = Instance.new("TextLabel", MainFrame)
+Title.Size = UDim2.new(1, 0, 0, 28); Title.Position = UDim2.fromOffset(0, 4)
+Title.Text = "⚔️ Trade Scam v5 (Fixed)"; Title.TextColor3 = Color3.new(1,1,1)
+Title.BackgroundTransparency = 1; Title.Font = Enum.Font.GothamBold; Title.TextSize = 15
+
+local OppLabel = Instance.new("TextLabel", MainFrame)
+OppLabel.Size = UDim2.new(1,-20,0,18); OppLabel.Position = UDim2.new(0,10,0,34)
+OppLabel.Text = "👤 Opponent: --"; OppLabel.TextColor3 = Color3.fromRGB(180,200,255)
+OppLabel.BackgroundTransparency = 1; OppLabel.Font = Enum.Font.GothamMedium
+OppLabel.TextSize = 12; OppLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local StatusLabel = Instance.new("TextLabel", MainFrame)
+StatusLabel.Size = UDim2.new(1,-20,0,18); StatusLabel.Position = UDim2.new(0,10,0,52)
+StatusLabel.Text = "الحالة: خامل"; StatusLabel.TextColor3 = Color3.fromRGB(255,210,100)
+StatusLabel.BackgroundTransparency = 1; StatusLabel.Font = Enum.Font.Gotham
+StatusLabel.TextSize = 11; StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local function makeButton(text, yPos, color)
+    local btn = Instance.new("TextButton", MainFrame)
+    btn.Size = UDim2.new(1,-20,0,36); btn.Position = UDim2.new(0,10,0,yPos)
+    btn.BackgroundColor3 = color; btn.TextColor3 = Color3.new(1,1,1)
+    btn.Font = Enum.Font.GothamBold; btn.TextSize = 13; btn.Text = text
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0,8)
+    return btn
+end
+
+local BtnRecruit   = makeButton("🎯 1. تجنيد الخصم",            76, Color3.fromRGB(60,100,200))
+local BtnStrongest = makeButton("🍎 2. أقوى فاكهة الخصم",        118, Color3.fromRGB(200,120,40))
+local BtnAccept    = makeButton("✅ 3. موافقة تلقائية",          160, Color3.fromRGB(40,160,80))
+local BtnFreeze    = makeButton("❄️ 4. تجميد/فك التجميد",        202, Color3.fromRGB(150,50,150))
+local BtnHop       = makeButton("🌐 5. Server Hop",              244, Color3.fromRGB(80,80,130))
+
+local InnerFrame = Instance.new("Frame", MainFrame)
+InnerFrame.Size = UDim2.new(1,-20,0,42); InnerFrame.Position = UDim2.new(0,10,0,290)
+InnerFrame.BackgroundColor3 = Color3.fromRGB(40,40,55)
+Instance.new("UICorner", InnerFrame).CornerRadius = UDim.new(0,8)
+
+local ToggleLabel = Instance.new("TextLabel", InnerFrame)
+ToggleLabel.Size = UDim2.new(1,-70,1,0); ToggleLabel.Position = UDim2.fromOffset(10,0)
+ToggleLabel.Text = "🔍 Auto Find Fruit"; ToggleLabel.TextColor3 = Color3.new(1,1,1)
+ToggleLabel.BackgroundTransparency = 1; ToggleLabel.Font = Enum.Font.GothamMedium
+ToggleLabel.TextSize = 13; ToggleLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local ToggleFrame = Instance.new("Frame", InnerFrame)
+ToggleFrame.Size = UDim2.fromOffset(46,22)
+ToggleFrame.Position = UDim2.new(1,-56,0.5,-11)
+ToggleFrame.BackgroundColor3 = Color3.fromRGB(150,0,0)
+Instance.new("UICorner", ToggleFrame).CornerRadius = UDim.new(1,0)
+
+local Knob = Instance.new("Frame", ToggleFrame)
+Knob.Size = UDim2.fromOffset(18,18)
+Knob.Position = UDim2.new(0,2,0,2)
+Knob.BackgroundColor3 = Color3.new(1,1,1)
+Instance.new("UICorner", Knob).CornerRadius = UDim.new(1,0)
+
+local ClickButton = Instance.new("TextButton", ToggleFrame)
+ClickButton.BackgroundTransparency = 1
+ClickButton.Size = UDim2.fromScale(1,1); ClickButton.Text = ""
+
+local Footer = Instance.new("TextLabel", MainFrame)
+Footer.Size = UDim2.new(1,0,0,20); Footer.Position = UDim2.new(0,0,1,-22)
+Footer.Text = "-- v5 FIXED --"; Footer.TextColor3 = Color3.fromRGB(120,120,130)
+Footer.BackgroundTransparency = 1; Footer.Font = Enum.Font.Gotham; Footer.TextSize = 10
+
+local function setStatus(text, color)
+    StatusLabel.Text = "الحالة: " .. text
+    if color then StatusLabel.TextColor3 = color end
+end
+
+--==================== Trade gui ====================
+local function findTradeGui()
+    for _, gui in ipairs(PlayerGui:GetChildren()) do
+        if gui:IsA("ScreenGui") and gui.Name:lower():find("trade") and gui.Enabled then
+            return gui
+        end
+    end
+    return nil
+end
+
+local function findOpponent()
+    local gui = findTradeGui(); if not gui then return nil end
+    for _, desc in ipairs(gui:GetDescendants()) do
+        if desc:IsA("TextLabel") then
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if plr ~= LocalPlayer and desc.Text == plr.Name then return plr end
+            end
+        end
+    end
+    return nil
+end
+
+--==================== Freeze ====================
+local function applyFreeze(plr, freeze)
+    if not plr or not plr.Character then return end
+    local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
+    local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+    if hrp then hrp.Anchored = freeze end
+    if hum then
+        hum.PlatformStand = freeze
+        if freeze then pcall(function() hum.Sit = true end) end
+    end
+end
+
+task.spawn(function()
+    while task.wait(0.1) do
+        if State.Frozen and State.Opponent and State.Opponent.Character then
+            local hrp = State.Opponent.Character:FindFirstChild("HumanoidRootPart")
+            local hum = State.Opponent.Character:FindFirstChildOfClass("Humanoid")
+            if hrp and not hrp.Anchored then hrp.Anchored = true end
+            if hum and not hum.Sit then hum.Sit = true end
+        end
+    end
+end)
+
+--==================== Accept ====================
+local function fireAccept()
+    pcall(function() CommF_:InvokeServer("AcceptTrade") end)
+end
+
+local function startAccepting()
+    State.Accepting = true
+    task.spawn(function()
+        local tries = 0
+        while State.Accepting and tries < 600 do
+            if not findTradeGui() then
+                State.Accepting = false
+                setStatus("✔️ انتهى التريد", Color3.fromRGB(120,255,120))
+                break
+            end
+            fireAccept(); tries = tries + 1
+            task.wait(0.15)
+        end
+    end)
+end
+
+--==================== Scan trade items ====================
+local function scanTradeItems()
+    local gui = findTradeGui(); if not gui then return {} end
+    local centerX = gui.AbsolutePosition.X + gui.AbsoluteSize.X / 2
+    local items = {}
+    for _, d in ipairs(gui:GetDescendants()) do
+        local txt = ""
+        if d:IsA("TextLabel") then txt = d.Text
+        elseif d:IsA("TextButton") then txt = d.Text end
+        if FRUIT_RARITY[txt] then
+            table.insert(items, {
+                obj = d, name = txt, rarity = FRUIT_RARITY[txt],
+                side = (d.AbsolutePosition.X > centerX) and "opp" or "you",
+            })
+        end
+    end
+    return items
+end
+
+--==================== Server Hop ====================
+local function getServers(placeId)
+    local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(placeId)
+    local ok, body = pcall(function() return game:HttpGet(url) end)
+    if not
