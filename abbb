@@ -1,8 +1,8 @@
 --[[
 ════════════════════════════════════════════════════════════════
-  ❄ GHOST HUB v2.0 | Blox Fruits
+  ❄ GHOST HUB v2.1 | Blox Fruits
   Author : Ghost
-  Features: Freeze (Real) • Auto Trade • Find Fruit • Server Hop
+  Features: Real Freeze • Auto Accept Trade • Find Fruit • Server Hop
   Load  :
     loadstring(game:HttpGet(
       "https://raw.githubusercontent.com/USER/REPO/main/ghost_hub_v2.lua"
@@ -25,17 +25,24 @@ local StarterGui        = game:GetService("StarterGui")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera      = Workspace.CurrentCamera
+local PlayerGui   = LocalPlayer:WaitForChild("PlayerGui")
+
+local CommF_
+do
+    local Remotes = ReplicatedStorage:WaitForChild("Remotes", 15)
+    CommF_ = Remotes and Remotes:WaitForChild("CommF_") or nil
+end
 
 --==================================================================
 -- CONFIG
 --==================================================================
 local Config = {
-    FreezeRange       = 80,
-    FreezeKey         = Enum.KeyCode.F,
-    FreezeRefresh     = 0.04,      -- ثانية
-    ShowUI            = true,
-    AutoAcceptTrade   = true,
-    AutoConfirmTrade  = true,
+    FreezeRange      = 80,
+    FreezeKey        = Enum.KeyCode.F,
+    FreezeRefresh    = 0.04,      -- ثانية
+    AutoAcceptTrade  = true,
+    AutoConfirmTrade = true,
+    AcceptInterval   = 0.15,
 }
 
 --==================================================================
@@ -76,22 +83,27 @@ local function notify(msg)
 end
 
 --==================================================================
+-- STATE
+--==================================================================
+local State = {
+    Opponent   = nil,
+    Frozen     = false,
+    Accepting  = false,
+    AutoAccept = false,
+}
+
+--==================================================================
 -- GUI ROOT
 --==================================================================
-if gethui then
+local ScreenGui
+do
+    local parent = (gethui and gethui()) or PlayerGui
     ScreenGui = new("ScreenGui", {
         Name = "GhostHubV2",
         ResetOnSpawn = false,
         IgnoreGuiInset = true,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-    })
-    ScreenGui.Parent = gethui()
-else
-    ScreenGui = new("ScreenGui", {
-        Name = "GhostHubV2",
-        ResetOnSpawn = false,
-        IgnoreGuiInset = true,
-        Parent = LocalPlayer:WaitForChild("PlayerGui"),
+        Parent = parent,
     })
 end
 
@@ -100,7 +112,7 @@ end
 --==================================================================
 local Win = new("Frame", {
     Name = "Window",
-    Size = UDim2.new(0, 320, 0, 420),
+    Size = UDim2.new(0, 320, 0, 460),
     Position = UDim2.new(0, 40, 0, 80),
     BackgroundColor3 = Color3.fromRGB(16, 16, 22),
     BorderSizePixel = 0,
@@ -125,7 +137,7 @@ local HeadTitle = new("TextLabel", {
     Size = UDim2.new(1, -80, 1, 0),
     Position = UDim2.new(0, 14, 0, 0),
     BackgroundTransparency = 1,
-    Text = "  ❄  GHOST HUB  v2.0",
+    Text = "  ❄  GHOST HUB  v2.1",
     TextColor3 = Color3.new(1,1,1),
     TextXAlignment = Enum.TextXAlignment.Left,
     Font = Enum.Font.GothamBold,
@@ -133,7 +145,6 @@ local HeadTitle = new("TextLabel", {
     Parent = Header,
 })
 
--- أزرار التصغير/الإغلاق
 local MinBtn = new("TextButton", {
     Size = UDim2.new(0, 28, 0, 28),
     Position = UDim2.new(1, -66, 0, 7),
@@ -160,7 +171,7 @@ local CloseBtn = new("TextButton", {
 })
 corner(CloseBtn, 6)
 
---body container
+-- body container
 local Body = new("Frame", {
     Name = "Body",
     Size = UDim2.new(1, 0, 1, -42),
@@ -188,4 +199,286 @@ local statusLbl = new("TextLabel", {
     BackgroundTransparency = 1,
     Text = "الحالة: جاهز ✅",
     TextColor3 = Color3.fromRGB(170,220,180),
-    Font
+    Font = Enum.Font.GothamMedium,
+    TextSize = 12,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    Parent = statusBar,
+})
+
+local function setStatus(text, color)
+    statusLbl.Text = "الحالة: " .. text
+    if color then statusLbl.TextColor3 = color end
+end
+
+--==================================================================
+-- HELPERS: TRADE FOCUS
+--==================================================================
+local function findTradeGui()
+    for _, gui in ipairs(PlayerGui:GetChildren()) do
+        if gui:IsA("ScreenGui")
+            and gui.Enabled
+            and gui.Name:lower():find("trade") then
+            return gui
+        end
+    end
+    return nil
+end
+
+local function findOpponent()
+    local gui = findTradeGui()
+    if not gui then return nil end
+    for _, desc in ipairs(gui:GetDescendants()) do
+        if desc:IsA("TextLabel") and #desc.Text >= 3 then
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if plr ~= LocalPlayer
+                    and (desc.Text == plr.Name
+                        or desc.Text == plr.DisplayName) then
+                    return plr
+                end
+            end
+        end
+    end
+    return nil
+end
+
+--==================================================================
+-- FREEZE ENGINE (REAL)
+--==================================================================
+local function getHRP(plr)
+    if not plr or not plr.Character then return nil, nil end
+    return plr.Character:FindFirstChild("HumanoidRootPart"),
+           plr.Character:FindFirstChildOfClass("Humanoid")
+end
+
+local function applyFreeze(plr)
+    local hrp, hum = getHRP(plr)
+    if hrp then hrp.Anchored = true end
+    if hum then
+        hum.PlatformStand = true
+        pcall(function() hum.Sit = true end)
+    end
+end
+
+local function releaseFreeze(plr)
+    local hrp, hum = getHRP(plr)
+    if hrp then hrp.Anchored = false end
+    if hum then
+        hum.PlatformStand = false
+        pcall(function() hum.Sit = false end)
+    end
+end
+
+-- إعادة تطبيق التجميد باستمرار: يفسد أي محاولة لإفلات أو إلغاء
+task.spawn(function()
+    while true do
+        task.wait(Config.FreezeRefresh)
+        if State.Frozen and State.Opponent then
+            applyFreeze(State.Opponent)
+        end
+    end
+end)
+
+--==================================================================
+-- AUTO ACCEPT ENGINE
+--==================================================================
+local function fireAccept()
+    if not CommF_ then return end
+    pcall(function() CommF_:InvokeServer("AcceptTrade") end)
+end
+
+local function startAccepting()
+    if State.Accepting then return end
+    State.Accepting = true
+    local tries = 0
+    task.spawn(function()
+        while State.Accepting and tries < 800 do
+            if not findTradeGui() then
+                State.Accepting = false
+                setStatus("التريد انتهى ✔️", Color3.fromRGB(140,255,160))
+                notify("Trade Over")
+                break
+            end
+            fireAccept()
+            tries = tries + 1
+            task.wait(Config.AcceptInterval)
+        end
+        State.Accepting = false
+    end)
+end
+
+--==================================================================
+-- BODY: OPPONENT LABEL
+--==================================================================
+local OppCard = new("Frame", {
+    Size = UDim2.new(1, -20, 0, 44),
+    Position = UDim2.new(0, 10, 0, 10),
+    BackgroundColor3 = Color3.fromRGB(22, 26, 40),
+    BorderSizePixel = 0,
+    Parent = Body,
+})
+corner(OppCard, 8)
+stroke(OppCard, Color3.fromRGB(60,130,255), 1)
+
+local OppIcon = new("TextLabel", {
+    Size = UDim2.new(0, 32, 1, 0),
+    Position = UDim2.new(0, 8, 0, 0),
+    BackgroundTransparency = 1,
+    Text = "👤",
+    TextSize = 18,
+    Font = Enum.Font.GothamBold,
+    Parent = OppCard,
+})
+
+local OppName = new("TextLabel", {
+    Size = UDim2.new(1, -50, 1, 0),
+    Position = UDim2.new(0, 44, 0, 0),
+    BackgroundTransparency = 1,
+    Text = "لا يوجد خصم",
+    TextColor3 = Color3.fromRGB(180,200,255),
+    TextXAlignment = Enum.TextXAlignment.Left,
+    Font = Enum.Font.GothamMedium,
+    TextSize = 13,
+    Parent = OppCard,
+})
+
+local function setOpponent(plr)
+    State.Opponent = plr
+    if plr then
+        OppName.Text = plr.DisplayName .. "  @" .. plr.Name
+        OppName.TextColor3 = Color3.fromRGB(160,255,180)
+    else
+        OppName.Text = "لا يوجد خصم"
+        OppName.TextColor3 = Color3.fromRGB(180,200,255)
+    end
+end
+
+--==================================================================
+-- BODY: ACTION BUTTONS
+--==================================================================
+local function makeBtn(text, y, color)
+    local btn = new("TextButton", {
+        Size = UDim2.new(1, -20, 0, 40),
+        Position = UDim2.new(0, 10, 0, y),
+        BackgroundColor3 = color,
+        BorderSizePixel = 0,
+        Text = text,
+        TextColor3 = Color3.new(1,1,1),
+        Font = Enum.Font.GothamBold,
+        TextSize = 13,
+        AutoButtonColor = true,
+        Parent = Body,
+    })
+    corner(btn, 8)
+    stroke(btn, Color3.new(0,0,0), 1)
+    return btn
+end
+
+local BtnRecruit = makeBtn("🎯  تجنيد الخصم (Recruit)",   64, Color3.fromRGB(55, 100, 200))
+local BtnAccept  = makeBtn("✅  بدء الموافقة التلقائية",   110, Color3.fromRGB(40, 160, 80))
+local BtnFreeze  = makeBtn("❄  تجميد الخصم (Freeze)",      156, Color3.fromRGB(150, 60, 160))
+
+--==================================================================
+-- BUTTON LOGIC
+--==================================================================
+BtnRecruit.MouseButton1Click:Connect(function()
+    local opp = findOpponent()
+    if not opp then
+        setStatus("لا يوجد خصم في التريد ❌", Color3.fromRGB(255,120,120))
+        notify("Open a trade first")
+        return
+    end
+    setOpponent(opp)
+    setStatus("تم تجنيد: " .. opp.Name, Color3.fromRGB(160,220,255))
+    notify("Target locked: " .. opp.Name)
+end)
+
+BtnAccept.MouseButton1Click:Connect(function()
+    if not State.Opponent then
+        State.Opponent = findOpponent()
+        if State.Opponent then setOpponent(State.Opponent) end
+    end
+    if not State.Opponent then
+        setStatus("افتح تريد أولاً ❌", Color3.fromRGB(255,120,120))
+        return
+    end
+    setStatus("الموافقة التلقائية تشتغل ✅", Color3.fromRGB(140,255,160))
+    startAccepting()
+end)
+
+BtnFreeze.MouseButton1Click:Connect(function()
+    if not State.Opponent then
+        State.Opponent = findOpponent()
+        if State.Opponent then setOpponent(State.Opponent) end
+    end
+    if not State.Opponent then
+        setStatus("افتح تريد أولاً ❌", Color3.fromRGB(255,120,120))
+        return
+    end
+
+    State.Frozen = not State.Frozen
+    if State.Frozen then
+        applyFreeze(State.Opponent)
+        BtnFreeze.Text = "🔥  فك التجميد (Unfreeze)"
+        BtnFreeze.BackgroundColor3 = Color3.fromRGB(190, 80, 60)
+        setStatus("الخصم مُجمَّد ❄", Color3.fromRGB(160,220,255))
+        notify("Frozen: " .. State.Opponent.Name)
+    else
+        releaseFreeze(State.Opponent)
+        BtnFreeze.Text = "❄  تجميد الخصم (Freeze)"
+        BtnFreeze.BackgroundColor3 = Color3.fromRGB(150, 60, 160)
+        setStatus("تم فك التجميد ✔️", Color3.fromRGB(140,255,160))
+    end
+end)
+
+--==================================================================
+-- WATCH: كشف الخصم تلقائياً متى فُتحت نافذة تريد
+--==================================================================
+task.spawn(function()
+    while true do
+        task.wait(0.4)
+        local gui = findTradeGui()
+        if gui then
+            local opp = findOpponent()
+            if opp and State.Opponent ~= opp then
+                setOpponent(opp)
+            end
+        else
+            if not State.Accepting then
+                setStatus("جاهز ✅", Color3.fromRGB(170,220,180))
+            end
+            if State.Frozen and State.Opponent then
+                -- نبقيه مجمّداً، لكن لا نطلق تلقائياً
+            end
+        end
+    end
+end)
+
+--==================================================================
+-- HEADER BUTTONS
+--==================================================================
+local minimized = false
+MinBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    Win.Size = minimized and UDim2.new(0, 320, 0, 42) or UDim2.new(0, 320, 0, 460)
+    Body.Visible = not minimized
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+    State.Frozen = false
+    State.Accepting = false
+    if State.Opponent then releaseFreeze(State.Opponent) end
+    ScreenGui:Destroy()
+end)
+
+--==================================================================
+-- DRAG (لوحة المفاتيح للتجميد السريع)
+--==================================================================
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Config.FreezeKey then
+        BtnFreeze:Fire? -- (احتياطي)
+        pcall(function() BtnFreeze.MouseButton1Click:Fire() end)
+    end
+end)
+
+notify("Ghost Hub v2.1 Loaded ❄")
