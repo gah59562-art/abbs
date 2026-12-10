@@ -1,378 +1,178 @@
---[[
-    BLOX FRUITS | TRADE FREEZE + AUTO ACCEPT
-    ✅ 1. تجميد الخصم الحقيقي (Anchored + Sit + PlatformStand)
-    ✅ 2. الموافقة التلقائية على التريد
-    ✅ يعمل على Delta Executor
-    ✅ يعمل من GitHub (loadstring)
-    ⚠️ Sea 2 فقط
-]]
+local KEYSYSTEM_KEY = "tobeyhaven"  -- Official key
+local DISCORD_LINK = "https://discord.gg/KMWnnC7CM"  -- Official Discord
 
-repeat task.wait() until game:IsLoaded()
+local function showKeyPrompt()
+    local player = game.Players.LocalPlayer
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "cores  KEYSYSTEM"
+    gui.ResetOnSpawn = false
+    gui.Parent = player.PlayerGui
 
-local Players           = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService      = game:GetService("TweenService")
-local LocalPlayer       = Players.LocalPlayer
-local PlayerGui         = LocalPlayer:WaitForChild("PlayerGui")
+    -- Main Frame (Larger, Clean)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 380, 0, 220)
+    frame.Position = UDim2.new(0.5, -190, 0.5, -110)
+    frame.BackgroundColor3 = Color3.fromRGB(10, 10, 25)
+    frame.BorderSizePixel = 0
+    frame.Active = true
+    frame.Draggable = true
+    frame.Parent = gui
 
--- ================= SEA 2 CHECK =================
-local function isSea2()
-    return workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Dressrosa")
-end
+    -- Aurora Gradient
+    local gradient = Instance.new("UIGradient")
+    gradient.Color = ColorSequence.new{
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(15, 5, 40)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(10, 20, 60)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(5, 35, 50))
+    }
+    gradient.Rotation = 135
+    gradient.Parent = frame
 
-if not isSea2() then
-    local ok, remote = pcall(function()
-        return ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
+    -- Neon Glow Border
+    local glowStroke = Instance.new("UIStroke")
+    glowStroke.Color = Color3.fromRGB(100, 200, 255)
+    glowStroke.Thickness = 4
+    glowStroke.Transparency = 0.4
+    glowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    glowStroke.Parent = frame
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 18)
+    corner.Parent = frame
+
+    -- Title
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, 0, 0, 50)
+    title.BackgroundTransparency = 1
+    title.Text = "coreshub KEYSYSTEM"
+    title.TextColor3 = Color3.fromRGB(180, 240, 255)
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 24
+    title.TextStrokeTransparency = 0.6
+    title.TextStrokeColor3 = Color3.fromRGB(0, 150, 255)
+    title.Parent = frame
+
+    -- Input Box
+    local input = Instance.new("TextBox")
+    input.Size = UDim2.new(0.88, 0, 0, 45)
+    input.Position = UDim2.new(0.06, 0, 0.3, 0)
+    input.BackgroundColor3 = Color3.fromRGB(15, 25, 45)
+    input.TextColor3 = Color3.fromRGB(200, 240, 255)
+    input.PlaceholderText = "Enter key to unlock..."
+    input.PlaceholderColor3 = Color3.fromRGB(120, 180, 220)
+    input.Font = Enum.Font.Gotham
+    input.TextSize = 17
+    input.ClearTextOnFocus = true
+    input.Parent = frame
+
+    local inputCorner = Instance.new("UICorner")
+    inputCorner.CornerRadius = UDim.new(0, 12)
+    inputCorner.Parent = input
+
+    local inputStroke = Instance.new("UIStroke")
+    inputStroke.Color = Color3.fromRGB(80, 180, 255)
+    inputStroke.Thickness = 2.5
+    inputStroke.Parent = input
+
+    -- Get Key Button
+    local getKeyBtn = Instance.new("TextButton")
+    getKeyBtn.Size = UDim2.new(0.42, 0, 0, 45)
+    getKeyBtn.Position = UDim2.new(0.06, 0, 0.65, 0)
+    getKeyBtn.BackgroundColor3 = Color3.fromRGB(100, 50, 200)
+    getKeyBtn.Text = "GET KEY"
+    getKeyBtn.TextColor3 = Color3.fromRGB(220, 255, 255)
+    getKeyBtn.Font = Enum.Font.GothamBold
+    getKeyBtn.TextSize = 16
+    getKeyBtn.Parent = frame
+
+    local getKeyCorner = Instance.new("UICorner")
+    getKeyCorner.CornerRadius = UDim.new(0, 12)
+    getKeyCorner.Parent = getKeyBtn
+
+    local getKeyStroke = Instance.new("UIStroke")
+    getKeyStroke.Color = Color3.fromRGB(150, 100, 255)
+    getKeyStroke.Thickness = 2
+    getKeyStroke.Parent = getKeyBtn
+
+    -- Submit Key Button
+    local submitBtn = Instance.new("TextButton")
+    submitBtn.Size = UDim2.new(0.42, 0, 0, 45)
+    submitBtn.Position = UDim2.new(0.52, 0, 0.65, 0)
+    submitBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 140)
+    submitBtn.Text = "SUBMIT KEY"
+    submitBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    submitBtn.Font = Enum.Font.GothamBold
+    submitBtn.TextSize = 16
+    submitBtn.Parent = frame
+
+    local submitCorner = Instance.new("UICorner")
+    submitCorner.CornerRadius = UDim.new(0, 12)
+    submitCorner.Parent = submitBtn
+
+    local submitStroke = Instance.new("UIStroke")
+    submitStroke.Color = Color3.fromRGB(0, 255, 180)
+    submitStroke.Thickness = 2
+    submitStroke.Parent = submitBtn
+
+    -- Status Label
+    local status = Instance.new("TextLabel")
+    status.Size = UDim2.new(1, 0, 0, 30)
+    status.Position = UDim2.new(0, 0, 0.88, 0)
+    status.BackgroundTransparency = 1
+    status.Text = "Join Discord for key!"
+    status.TextColor3 = Color3.fromRGB(150, 200, 255)
+    status.Font = Enum.Font.Gotham
+    status.TextSize = 15
+    status.Parent = frame
+
+    -- Hover Effects
+    getKeyBtn.MouseEnter:Connect(function()
+        getKeyBtn.BackgroundColor3 = Color3.fromRGB(130, 70, 230)
     end)
-    if ok then
-        pcall(function()
-            remote:InvokeServer("TravelDressrosa")
-        end)
-    end
-end
+    getKeyBtn.MouseLeave:Connect(function()
+        getKeyBtn.BackgroundColor3 = Color3.fromRGB(100, 50, 200)
+    end)
 
--- ================= STATE =================
-local State = {
-    Opponent  = nil,
-    Frozen    = false,
-    Accepting = false,
-}
+    submitBtn.MouseEnter:Connect(function()
+        submitBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 160)
+    end)
+    submitBtn.MouseLeave:Connect(function()
+        submitBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 140)
+    end)
 
--- ================= FIND TRADE GUI =================
-local function findTradeGui()
-    for _, gui in ipairs(PlayerGui:GetChildren()) do
-        if gui:IsA("ScreenGui") and gui.Enabled then
-            local name = gui.Name:lower()
-            if name:find("trade") or name:find("Trade") then
-                return gui
-            end
-        end
-    end
-    -- fallback: بحث أعمق
-    for _, gui in ipairs(PlayerGui:GetDescendants()) do
-        if gui:IsA("ScreenGui") and gui.Enabled and gui.Name:lower():find("trade") then
-            return gui
-        end
-    end
-    return nil
-end
+    -- Get Key Action
+    getKeyBtn.MouseButton1Click:Connect(function()
+        setclipboard(DISCORD_LINK)
+        status.Text = "Discord link copied! Join for key."
+        status.TextColor3 = Color3.fromRGB(100, 255, 150)
+        task.wait(2)
+        status.Text = "Paste key & submit."
+        status.TextColor3 = Color3.fromRGB(150, 200, 255)
+    end)
 
--- ================= FIND OPPONENT =================
-local function findOpponent()
-    local tradeGui = findTradeGui()
-    if not tradeGui then return nil end
-
-    for _, desc in ipairs(tradeGui:GetDescendants()) do
-        if desc:IsA("TextLabel") then
-            for _, plr in ipairs(Players:GetPlayers()) do
-                if plr ~= LocalPlayer then
-                    -- تحقق من الاسم أو displayName
-                    if desc.Text == plr.Name or desc.Text == plr.DisplayName then
-                        return plr
-                    end
-                end
-            end
-        end
-    end
-    return nil
-end
-
--- ================= FREEZE ENGINE =================
-local function freezePlayer(plr, doFreeze)
-    if not plr or not plr.Character then return false end
-
-    local char   = plr.Character
-    local hrp    = char:FindFirstChild("HumanoidRootPart")
-    local hum    = char:FindFirstChildOfClass("Humanoid")
-    local success = false
-
-    if hrp then
-        hrp.Anchored = doFreeze
-        success = true
-    end
-
-    if hum then
-        hum.PlatformStand = doFreeze
-        if doFreeze then
-            pcall(function()
-                hum.Sit = true
-            end)
-        end
-    end
-
-    return success
-end
-
--- ================= UNFREEZE =================
-local function unfreezePlayer(plr)
-    if not plr or not plr.Character then return end
-    local char = plr.Character
-    local hrp  = char:FindFirstChild("HumanoidRootPart")
-    local hum  = char:FindFirstChildOfClass("Humanoid")
-
-    if hrp then hrp.Anchored = false end
-    if hum  then hum.PlatformStand = false; hum.Sit = false end
-end
-
--- ================= FREEZE LOOP (يمنع الإفلات) =================
-task.spawn(function()
-    while task.wait(0.05) do
-        if State.Frozen and State.Opponent then
-            if State.Opponent.Character then
-                local char = State.Opponent.Character
-                local hrp  = char:FindFirstChild("HumanoidRootPart")
-                local hum  = char:FindFirstChildOfClass("Humanoid")
-
-                if hrp and not hrp.Anchored then
-                    hrp.Anchored = true
-                end
-
-                if hum then
-                    if not hum.PlatformStand then
-                        hum.PlatformStand = true
-                    end
-                    if not hum.Sit then
-                        pcall(function() hum.Sit = true end)
-                    end
-                end
-            end
-        end
-    end
-end)
-
--- ================= AUTO ACCEPT LOOP =================
-local function startAutoAccept()
-    State.Accepting = true
-    setStatus("✅ الموافقة التلقائية تشتغل...", Color3.fromRGB(60, 230, 130))
-
-    task.spawn(function()
-        local remote = ReplicatedStorage:FindFirstChild("Remotes")
-        if remote then
-            remote = remote:FindFirstChild("CommF_")
-        end
-        if not remote then return end
-
-        local tries = 0
-        while State.Accepting and tries < 999 do
-            -- تحقق إذا التريد لسه مفتوح
-            local gui = findTradeGui()
-            if not gui then
-                State.Accepting = false
-                setStatus("✔️ انتهى التريد", Color3.fromRGB(120, 255, 120))
-                break
-            end
-
-            pcall(function()
-                remote:InvokeServer("AcceptTrade")
-            end)
-
-            tries = tries + 1
-            task.wait(0.15)
+    -- Submit Key Action
+    local valid = false
+    submitBtn.MouseButton1Click:Connect(function()
+        if input.Text:lower() == KEYSYSTEM_KEY then
+            status.Text = "KEY ACCEPTED! Loading HOKALAZA..."
+            status.TextColor3 = Color3.fromRGB(100, 255, 100)
+            task.wait(1.2)
+            gui:Destroy()
+            valid = true
+        else
+            status.Text = "INVALID KEY!"
+            status.TextColor3 = Color3.fromRGB(255, 100, 100)
+            input.Text = ""
+            task.wait(1.5)
+            status.Text = "Try again or get key from Discord."
+            status.TextColor3 = Color3.fromRGB(150, 200, 255)
         end
     end)
+
+    repeat task.wait() until valid
 end
 
--- ================= GUI =================
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "TradeFreezeGUI"
-ScreenGui.Parent = PlayerGui
-ScreenGui.ResetOnSpawn = false
-ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+showKeyPrompt()
+-- =====================================================
 
--- Main Frame
-local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.fromOffset(280, 230)
-MainFrame.Position = UDim2.new(0.5, -140, 0.5, -115)
-MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-MainFrame.BorderSizePixel = 0
-MainFrame.Active = true
-MainFrame.Draggable = true
-MainFrame.Parent = ScreenGui
-Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
-
-local stroke = Instance.new("UIStroke", MainFrame)
-stroke.Color = Color3.fromRGB(60, 130, 255)
-stroke.Thickness = 2
-
--- Title
-local Title = Instance.new("TextLabel", MainFrame)
-Title.Size = UDim2.new(1, 0, 0, 30)
-Title.Position = UDim2.fromOffset(0, 5)
-Title.Text = "❄️ Trade Freeze Pro"
-Title.TextColor3 = Color3.fromRGB(255, 255, 255)
-Title.BackgroundTransparency = 1
-Title.Font = Enum.Font.GothamBold
-Title.TextSize = 16
-
--- Opponent Label
-local OppLabel = Instance.new("TextLabel", MainFrame)
-OppLabel.Size = UDim2.new(1, -20, 0, 18)
-OppLabel.Position = UDim2.new(0, 10, 0, 38)
-OppLabel.Text = "👤 Opponent: --"
-OppLabel.TextColor3 = Color3.fromRGB(180, 200, 255)
-OppLabel.BackgroundTransparency = 1
-OppLabel.Font = Enum.Font.GothamMedium
-OppLabel.TextSize = 12
-OppLabel.TextXAlignment = Enum.TextXAlignment.Left
-
--- Status Label
-local StatusLabel = Instance.new("TextLabel", MainFrame)
-StatusLabel.Size = UDim2.new(1, -20, 0, 18)
-StatusLabel.Position = UDim2.new(0, 10, 0, 58)
-StatusLabel.Text = "الحالة: خامل"
-StatusLabel.TextColor3 = Color3.fromRGB(255, 210, 100)
-StatusLabel.BackgroundTransparency = 1
-StatusLabel.Font = Enum.Font.Gotham
-StatusLabel.TextSize = 11
-StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
-
--- Function: setStatus
-function setStatus(text, color)
-    StatusLabel.Text = "الحالة: " .. text
-    if color then
-        StatusLabel.TextColor3 = color
-    end
-end
-
--- Function: update opponent label
-local function updateOppLabel(plr)
-    if plr then
-        OppLabel.Text = "👤 " .. plr.Name
-    else
-        OppLabel.Text = "👤 Opponent: --"
-    end
-end
-
--- ================= BUTTONS =================
-local function makeBtn(text, yPos, color)
-    local btn = Instance.new("TextButton", MainFrame)
-    btn.Size = UDim2.new(1, -20, 0, 48)
-    btn.Position = UDim2.new(0, 10, 0, yPos)
-    btn.BackgroundColor3 = color
-    btn.TextColor3 = Color3.new(1, 1, 1)
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 15
-    btn.Text = text
-    btn.AutoButtonColor = true
-    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
-
-    local btnStroke = Instance.new("UIStroke", btn)
-    btnStroke.Color = Color3.new(0, 0, 0)
-    btnStroke.Transparency = 0.6
-    return btn
-end
-
-local BtnFreeze = makeBtn("❄️ 1. تجميد الخصم", 82, Color3.fromRGB(100, 40, 160))
-local BtnAccept = makeBtn("✅ 2. الموافقة التلقائية", 138, Color3.fromRGB(30, 150, 70))
-
--- Footer
-local Footer = Instance.new("TextLabel", MainFrame)
-Footer.Size = UDim2.new(1, 0, 0, 16)
-Footer.Position = UDim2.new(0, 0, 1, -16)
-Footer.Text = "-- Trade Freeze Pro --"
-Footer.TextColor3 = Color3.fromRGB(100, 100, 110)
-Footer.BackgroundTransparency = 1
-Footer.Font = Enum.Font.Gotham
-Footer.TextSize = 9
-
--- ================= زر 1: تجميد الخصم =================
-BtnFreeze.MouseButton1Click:Connect(function()
-    -- إذا كان مجمّد → فك التجميد
-    if State.Frozen then
-        State.Frozen = false
-        unfreezePlayer(State.Opponent)
-        BtnFreeze.Text = "❄️ 1. تجميد الخصم"
-        BtnFreeze.BackgroundColor3 = Color3.fromRGB(100, 40, 160)
-        setStatus("تم فك التجميد", Color3.fromRGB(120, 255, 120))
-        return
-    end
-
-    -- ابحث عن الخصم
-    local opp = findOpponent()
-    if not opp then
-        setStatus("❌ افتح نافذة التريد أولاً", Color3.fromRGB(255, 80, 80))
-        return
-    end
-
-    local success = freezePlayer(opp, true)
-    if success then
-        State.Opponent = opp
-        State.Frozen = true
-        updateOppLabel(opp)
-        BtnFreeze.Text = "🔓 1. فك التجميد"
-        BtnFreeze.BackgroundColor3 = Color3.fromRGB(40, 160, 80)
-        setStatus("❄️ تم تجميد " .. opp.Name .. " - لا يستطيع الإلغاء!", Color3.fromRGB(120, 200, 255))
-    else
-        setStatus("❌ فشل التجميد - تأكد من فتح التريد", Color3.fromRGB(255, 80, 80))
-    end
-end)
-
--- ================= زر 2: الموافقة التلقائية =================
-BtnAccept.MouseButton1Click:Connect(function()
-    if State.Accepting then
-        State.Accepting = false
-        BtnAccept.Text = "✅ 2. الموافقة التلقائية"
-        BtnAccept.BackgroundColor3 = Color3.fromRGB(30, 150, 70)
-        setStatus("تم إيقاف الموافقة", Color3.fromRGB(255, 210, 100))
-        return
-    end
-
-    local opp = findOpponent()
-    if not opp then
-        setStatus("❌ افتح نافذة التريد أولاً", Color3.fromRGB(255, 80, 80))
-        return
-    end
-
-    if not State.Opponent then
-        State.Opponent = opp
-        updateOppLabel(opp)
-    end
-
-    BtnAccept.Text = "⏹ 2. إيقاف الموافقة"
-    BtnAccept.BackgroundColor3 = Color3.fromRGB(180, 80, 30)
-    startAutoAccept()
-end)
-
--- ================= مراقبة إغلاق التريد =================
-task.spawn(function()
-    while task.wait(1) do
-        local gui = findTradeGui()
-        if not gui then
-            if State.Frozen then
-                State.Frozen = false
-                if State.Opponent then
-                    unfreezePlayer(State.Opponent)
-                end
-                BtnFreeze.Text = "❄️ 1. تجميد الخصم"
-                BtnFreeze.BackgroundColor3 = Color3.fromRGB(100, 40, 160)
-                setStatus("التريد أُغلق - تم فك التجميد تلقائياً", Color3.fromRGB(255, 210, 100))
-            end
-            if State.Accepting then
-                State.Accepting = false
-                BtnAccept.Text = "✅ 2. الموافقة التلقائية"
-                BtnAccept.BackgroundColor3 = Color3.fromRGB(30, 150, 70)
-            end
-            State.Opponent = nil
-            updateOppLabel(nil)
-        end
-    end
-end)
-
--- ================= تحديث الخصم تلقائياً =================
-task.spawn(function()
-    while task.wait(0.5) do
-        local gui = findTradeGui()
-        if gui then
-            local opp = findOpponent()
-            if opp and opp ~= State.Opponent then
-                State.Opponent = opp
-                updateOppLabel(opp)
-                if State.Frozen then
-                    freezePlayer(opp, true)
-                end
-            end
-        end
-    end
-end)
-
-print("✅ [Trade Freeze Pro] تم تحميل السكربت بنجاح!")
+-- [MAIN SCRIPT - HOKALAZA AUTO-FARM]
