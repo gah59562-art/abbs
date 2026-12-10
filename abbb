@@ -1,13 +1,13 @@
 --[[
-════════════════════════════════════════════════════════════
-  GHOST HUB | Blox Fruits | Freeze + Auto Trade
-  Author  : Ghost
-  Version : 1.0
-  GitHub  : https://raw.githubusercontent.com/USER/REPO/main/ghost_bloxfruits.lua
-  
-  Usage (Delta Executor):
-    loadstring(game:HttpGet("https://raw.githubusercontent.com/USER/REPO/main/ghost_bloxfruits.lua"))()
-════════════════════════════════════════════════════════════
+════════════════════════════════════════════════════════════════
+  ❄ GHOST HUB v2.0 | Blox Fruits
+  Author : Ghost
+  Features: Freeze (Real) • Auto Trade • Find Fruit • Server Hop
+  Load  :
+    loadstring(game:HttpGet(
+      "https://raw.githubusercontent.com/USER/REPO/main/ghost_hub_v2.lua"
+    ))()
+════════════════════════════════════════════════════════════════
 ]]
 
 --==================================================================
@@ -19,7 +19,9 @@ local RunService        = game:GetService("RunService")
 local UserInputService  = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService      = game:GetService("TweenService")
+local TeleportService   = game:GetService("TeleportService")
 local CoreGui           = game:GetService("CoreGui")
+local StarterGui        = game:GetService("StarterGui")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera      = Workspace.CurrentCamera
@@ -28,15 +30,16 @@ local Camera      = Workspace.CurrentCamera
 -- CONFIG
 --==================================================================
 local Config = {
-    FreezeRange       = 60,
+    FreezeRange       = 80,
     FreezeKey         = Enum.KeyCode.F,
-    FreezeRefreshRate = 0.05,       -- إعادة تثبيت كل 0.05 ثانية
+    FreezeRefresh     = 0.04,      -- ثانية
+    ShowUI            = true,
     AutoAcceptTrade   = true,
-    ShowStatus        = true,
+    AutoConfirmTrade  = true,
 }
 
 --==================================================================
--- GUI (يستخدم CoreGui لتجنب الحذف)
+-- UTILS
 --==================================================================
 local function new(class, props)
     local o = Instance.new(class)
@@ -46,266 +49,143 @@ local function new(class, props)
     return o
 end
 
-local ScreenGui = new("ScreenGui", {
-    Name = "GhostFreezeUI",
-    ResetOnSpawn = false,
-    IgnoreGuiInset = true,
-    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-})
-if gethui then ScreenGui.Parent = gethui()
-elseif CoreGui then ScreenGui.Parent = CoreGui
-else ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+local function corner(parent, r)
+    new("UICorner", {CornerRadius = UDim.new(0, r or 8), Parent = parent})
+end
 
-local Main = new("Frame", {
-    Size = UDim2.new(0, 270, 0, 340),
-    Position = UDim2.new(0, 20, 0, 90),
-    BackgroundColor3 = Color3.fromRGB(18, 18, 24),
+local function stroke(parent, col, thick)
+    new("UIStroke", {Color = col or Color3.fromRGB(60,130,255), Thickness = thick or 1.5, Parent = parent})
+end
+
+local function grad(parent, c1, c2)
+    new("UIGradient", {
+        Color = ColorSequence.new(c1, c2),
+        Rotation = 90,
+        Parent = parent,
+    })
+end
+
+local function notify(msg)
+    pcall(function()
+        StarterGui:SetCore("SendNotification", {
+            Title = "Ghost Hub",
+            Text = msg,
+            Duration = 2,
+        })
+    end)
+end
+
+--==================================================================
+-- GUI ROOT
+--==================================================================
+if gethui then
+    ScreenGui = new("ScreenGui", {
+        Name = "GhostHubV2",
+        ResetOnSpawn = false,
+        IgnoreGuiInset = true,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    })
+    ScreenGui.Parent = gethui()
+else
+    ScreenGui = new("ScreenGui", {
+        Name = "GhostHubV2",
+        ResetOnSpawn = false,
+        IgnoreGuiInset = true,
+        Parent = LocalPlayer:WaitForChild("PlayerGui"),
+    })
+end
+
+--==================================================================
+-- MAIN WINDOW
+--==================================================================
+local Win = new("Frame", {
+    Name = "Window",
+    Size = UDim2.new(0, 320, 0, 420),
+    Position = UDim2.new(0, 40, 0, 80),
+    BackgroundColor3 = Color3.fromRGB(16, 16, 22),
     BorderSizePixel = 0,
     Active = true,
     Draggable = true,
     Parent = ScreenGui,
 })
-new("UICorner", {CornerRadius = UDim.new(0, 10), Parent = Main})
-new("UIStroke", {Color = Color3.fromRGB(60,130,255), Thickness = 1.5, Parent = Main})
+corner(Win, 12)
+stroke(Win, Color3.fromRGB(60,130,255), 1.5)
 
-local Title = new("TextLabel", {
-    Size = UDim2.new(1, 0, 0, 34),
-    BackgroundColor3 = Color3.fromRGB(35, 120, 255),
+-- رأس النافذة
+local Header = new("Frame", {
+    Size = UDim2.new(1, 0, 0, 42),
+    BackgroundColor3 = Color3.fromRGB(30, 60, 160),
     BorderSizePixel = 0,
-    Text = "  ❄ GHOST FREEZE HUB",
+    Parent = Win,
+})
+corner(Header, 12)
+grad(Header, Color3.fromRGB(40,90,220), Color3.fromRGB(75,140,255))
+
+local HeadTitle = new("TextLabel", {
+    Size = UDim2.new(1, -80, 1, 0),
+    Position = UDim2.new(0, 14, 0, 0),
+    BackgroundTransparency = 1,
+    Text = "  ❄  GHOST HUB  v2.0",
     TextColor3 = Color3.new(1,1,1),
     TextXAlignment = Enum.TextXAlignment.Left,
     Font = Enum.Font.GothamBold,
-    TextSize = 14,
-    Parent = Main,
+    TextSize = 15,
+    Parent = Header,
 })
-new("UICorner", {CornerRadius = UDim.new(0, 10), Parent = Title})
 
-local function makeBtn(name, yPos, text, color)
-    local b = new("TextButton", {
-        Name = name,
-        Size = UDim2.new(1, -20, 0, 34),
-        Position = UDim2.new(0, 10, 0, yPos),
-        BackgroundColor3 = color or Color3.fromRGB(45,45,55),
-        BorderSizePixel = 0,
-        Text = text,
-        TextColor3 = Color3.new(1,1,1),
-        Font = Enum.Font.GothamMedium,
-        TextSize = 13,
-        Parent = Main,
-    })
-    new("UICorner", {CornerRadius = UDim.new(0, 6), Parent = b})
-    return b
-end
-
-local FreezeBtn   = makeBtn("FreezeBtn",  44,  "❄ Freeze Nearest",   Color3.fromRGB(60,130,255))
-local UnfreezeBtn = makeBtn("UnfreezeBtn",84,  "☀ Unfreeze",          Color3.fromRGB(100,100,110))
-local AutoTradeBtn= makeBtn("AutoTradeBtn",124,"✅ Auto Accept: ON",  Color3.fromRGB(40,160,90))
-
--- خانة كتابة Finding Fruit
-local FruitBox = new("TextBox", {
-    Size = UDim2.new(1, -20, 0, 30),
-    Position = UDim2.new(0, 10, 0, 164),
-    BackgroundColor3 = Color3.fromRGB(30,30,38),
+-- أزرار التصغير/الإغلاق
+local MinBtn = new("TextButton", {
+    Size = UDim2.new(0, 28, 0, 28),
+    Position = UDim2.new(1, -66, 0, 7),
+    BackgroundColor3 = Color3.fromRGB(80, 80, 100),
     BorderSizePixel = 0,
-    PlaceholderText = "اكتب اسم الفاكهة (مثال: Leopard)",
-    Text = "",
+    Text = "—",
     TextColor3 = Color3.new(1,1,1),
-    PlaceholderColor3 = Color3.fromRGB(150,150,160),
-    Font = Enum.Font.Gotham,
+    Font = Enum.Font.GothamBold,
+    TextSize = 14,
+    Parent = Header,
+})
+corner(MinBtn, 6)
+
+local CloseBtn = new("TextButton", {
+    Size = UDim2.new(0, 28, 0, 28),
+    Position = UDim2.new(1, -34, 0, 7),
+    BackgroundColor3 = Color3.fromRGB(200, 60, 70),
+    BorderSizePixel = 0,
+    Text = "✕",
+    TextColor3 = Color3.new(1,1,1),
+    Font = Enum.Font.GothamBold,
     TextSize = 13,
-    ClearTextOnFocus = false,
-    Parent = Main,
+    Parent = Header,
 })
-new("UICorner", {CornerRadius = UDim.new(0,6), Parent = FruitBox})
+corner(CloseBtn, 6)
 
-local FindFruitBtn = makeBtn("FindFruitBtn", 202, "🔎 Finding Fruit", Color3.fromRGB(160,90,220))
-
-local StatusLbl = new("TextLabel", {
-    Name = "Status",
-    Size = UDim2.new(1, -20, 0, 60),
-    Position = UDim2.new(0, 10, 0, 244),
+--body container
+local Body = new("Frame", {
+    Name = "Body",
+    Size = UDim2.new(1, 0, 1, -42),
+    Position = UDim2.new(0, 0, 0, 42),
     BackgroundTransparency = 1,
-    Text = "الحالة: جاهز",
-    TextColor3 = Color3.fromRGB(190,190,200),
-    Font = Enum.Font.Gotham,
-    TextSize = 12,
-    TextWrapped = true,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    TextYAlignment = Enum.TextYAlignment.Top,
-    Parent = Main,
+    Parent = Win,
 })
 
-local function setStatus(txt)
-    StatusLbl.Text = "الحالة: " .. txt
-end
-
 --==================================================================
--- FREEZE ENGINE (الحقيقي - إعادة تطبيق مستمر)
+-- STATUS LOGGER (أسفل النافذة)
 --==================================================================
-local frozenTarget = nil
-local freezeTimestamps = {}
-local freezeLoop = nil
+local statusBar = new("Frame", {
+    Size = UDim2.new(1, -20, 0, 42),
+    Position = UDim2.new(0, 10, 1, -52),
+    BackgroundColor3 = Color3.fromRGB(24, 24, 30),
+    BorderSizePixel = 0,
+    Parent = Body,
+})
+corner(statusBar, 8)
+stroke(statusBar, Color3.fromRGB(60,60,80), 1)
 
-local function getNearestPlayer()
-    local nearest, dist = nil, Config.FreezeRange
-    local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-    if not hrp then return nil end
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= LocalPlayer and plr.Character then
-            local r = plr.Character:FindFirstChild("HumanoidRootPart")
-            if r then
-                local d = (r.Position - hrp.Position).Magnitude
-                if d < dist then nearest, dist = plr, d end
-            end
-        end
-    end
-    return nearest
-end
-
-local function applyFreeze(plr)
-    if not plr or not plr.Character then return end
-    local char = plr.Character
-    local hum  = char:FindFirstChildOfClass("Humanoid")
-    local root = char:FindFirstChild("HumanoidRootPart")
-    if not hum or not root then return end
-
-    hum.WalkSpeed = 0
-    hum.JumpPower = 0
-    hum.JumpHeight = 0
-    hum.PlatformStand = true
-
-    root.Anchored = true
-    root.CFrame = root.CFrame
-    root.Velocity = Vector3.zero
-    root.AssemblyLinearVelocity = Vector3.zero
-
-    -- تجميد جزئي إضافي على الـ HumanoidRootPart
-    pcall(function()
-        root:SetAttribute("GhostFrozen", true)
-    end)
-end
-
-local function freezePlayer(plr)
-    if not plr then return end
-    frozenTarget = plr
-    setStatus("❄ تجميد: " .. plr.Name)
-
-    if freezeLoop then freezeLoop:Disconnect() end
-    local acc = 0
-    freezeLoop = RunService.Heartbeat:Connect(function(dt)
-        acc = acc + dt
-        if acc < Config.FreezeRefreshRate then return end
-        acc = 0
-        if frozenTarget and frozenTarget.Character then
-            applyFreeze(frozenTarget)
-        end
-    end)
-end
-
-local function unfreezePlayer()
-    if freezeLoop then freezeLoop:Disconnect(); freezeLoop = nil end
-    if frozenTarget and frozenTarget.Character then
-        local hum  = frozenTarget.Character:FindFirstChildOfClass("Humanoid")
-        local root = frozenTarget.Character:FindFirstChild("HumanoidRootPart")
-        if hum then
-            hum.WalkSpeed = 16
-            hum.JumpPower = 50
-            hum.JumpHeight = 7.2
-            hum.PlatformStand = false
-        end
-        if root then
-            root.Anchored = false
-            pcall(function() root:SetAttribute("GhostFrozen", nil) end)
-        end
-    end
-    frozenTarget = nil
-    setStatus("☀ تم إلغاء التجميد")
-end
-
-FreezeBtn.MouseButton1Click:Connect(function()
-    local t = getNearestPlayer()
-    if t then freezePlayer(t) else setStatus("⚠ لا يوجد لاعب قريب") end
-end)
-UnfreezeBtn.MouseButton1Click:Connect(unfreezePlayer)
-
-UserInputService.InputBegan:Connect(function(input, gp)
-    if gp then return end
-    if input.KeyCode == Config.FreezeKey then
-        if frozenTarget then unfreezePlayer()
-        else
-            local t = getNearestPlayer()
-            if t then freezePlayer(t) else setStatus("⚠ لا يوجد لاعب قريب") end
-        end
-    end
-end)
-
---==================================================================
--- AUTO ACCEPT TRADE
---==================================================================
-local autoTrade = true
-AutoTradeBtn.MouseButton1Click:Connect(function()
-    autoTrade = not autoTrade
-    AutoTradeBtn.Text = autoTrade and "✅ Auto Accept: ON" or "❌ Auto Accept: OFF"
-    AutoTradeBtn.BackgroundColor3 = autoTrade and Color3.fromRGB(40,160,90) or Color3.fromRGB(100,100,110)
-end)
-
--- مراقبة الـ Remotes (بدون أسماء ثابتة - نبحث بالاسم)
-local function findTradeRemotes()
-    local list = {}
-    for _, v in ipairs(ReplicatedStorage:GetDescendants()) do
-        if v:IsA("RemoteEvent") or v:IsA("RemoteFunction") then
-            local n = v.Name:lower()
-            if n:find("trade") or n:find("request") or n:find("accept") then
-                table.insert(list, v)
-            end
-        end
-    end
-    return list
-end
-
-local tradeRemotes = findTradeRemotes()
-for _, remote in ipairs(tradeRemotes) do
-    pcall(function()
-        remote.OnClientEvent:Connect(function(...)
-            if not autoTrade then return end
-            local args = {...}
-            -- إرسال الموافقة للـ Remote
-            pcall(function() remote:FireServer("Accept", unpack(args)) end)
-            pcall(function() remote:FireServer(true) end)
-            setStatus("✅ Auto Accept: " .. remote.Name)
-        end)
-    end)
-end
-
---==================================================================
--- FIND FRUIT
---==================================================================
-FindFruitBtn.MouseButton1Click:Connect(function()
-    local wanted = FruitBox.Text:gsub("^%s*(.-)%s*$", ""):lower()
-    if wanted == "" then setStatus("⚠ اكتب اسم الفاكهة أولاً"); return end
-
-    local found = nil
-    for _, obj in ipairs(Workspace:GetDescendants()) do
-        if obj:IsA("Model") and obj:FindFirstChild("Handle") then
-            if obj.Name:lower():find(wanted) then found = obj; break end
-        end
-    end
-
-    if found and found:FindFirstChild("Handle") then
-        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-        if hrp then
-            local handle = found:FindFirstChild("Handle")
-            hrp.CFrame = CFrame.new(handle.Position + Vector3.new(0, 3, 0))
-            setStatus("🍎 انتقال إلى: " .. found.Name)
-        end
-    else
-        setStatus("❌ لا توجد فاكهة: " .. FruitBox.Text)
-    end
-end)
-
---==================================================================
--- END
---==================================================================
-setStatus("✅ جاهز | Freeze = F")
-print("[Ghost] Freeze Hub loaded.")
+local statusLbl = new("TextLabel", {
+    Size = UDim2.new(1, -16, 1, 0),
+    Position = UDim2.new(0, 8, 0, 0),
+    BackgroundTransparency = 1,
+    Text = "الحالة: جاهز ✅",
+    TextColor3 = Color3.fromRGB(170,220,180),
+    Font
